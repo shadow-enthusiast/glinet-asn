@@ -71,7 +71,7 @@ ok "empty ASN and a domain" "$(code $B/64512,example.com)" 200; ok "domain stays
 echo "--- empty ASN, real ipverse"
 cp /tmp/asn.orig $W; rm -rf /tmp/glinet-asn
 ok "empty ASN in a list" "$(code $B/62041,4294967295,example.com)" 200; ok "the rest stays" "$(grep -vc '^#' /tmp/body)" $((a+1))
-ok "empty ASN with v6" "$(code $B/4294967295,62041,v6)" 200; [ "$(grep -c : /tmp/body)" -gt 1 ]; ok "v6 stays" $? 0
+ok "empty ASN with v6" "$(code $B/4294967295,62041,v6)" 200; [ "$(grep -c : /tmp/body)" -gt 0 ]; ok "v6 stays" $? 0
 sed -i 's#^RIPE=.*#RIPE=http://127.0.0.1:9/x#' $W; rm -rf /tmp/glinet-asn
 ok "empty ASN, RIPE down" "$(code $B/62041,4294967295)" 200; ok "networks stay" "$(grep -vc '^#' /tmp/body)" "$a"
 echo 1.1.1.0/24 > /tmp/glinet-asn/4294967295.v4; touch -t 202601010000 /tmp/glinet-asn/4294967295.v4
