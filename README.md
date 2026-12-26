@@ -44,6 +44,14 @@ http://127.0.0.1:8095/asn/62041+32934+example.com
 
 Up to 64 items, separated by `+`: ASNs (`62041` or `AS62041`), domains, IPv4 addresses and networks. Add the item `v6` to include the IPv6 networks of those ASNs as well.
 
+All items go into one list and work the same way. If the tunnel is set to use the specified list, both the networks of these ASNs and `example.com` with its subdomains go through the VPN. In Exclude mode it is the other way round: everything on the list bypasses the VPN.
+
+The router handles domains [through its own DNS](https://github.com/kolaqsq/glinet-geo-lists/blob/main/docs/router.md): when a device looks up a domain, the resulting IPs are added to the tunnel's list. As a result:
+
+- If a device bypasses the router's DNS (DoH in the browser, Private DNS on Android), the domain rule does not work. ASN networks are not affected.
+- After changing the list, you may need to clear the DNS cache on the device or reconnect it to Wi-Fi.
+- Other sites on the same IPs (for example, behind a shared CDN) take the same route.
+
 Commas do not work in place of `+`: the admin panel rejects such a URL with the error `Illegal parameter [-32602]`, and the request never reaches the plugin.
 
 The address is reachable only from the router itself; it does not open in a browser on your computer.
