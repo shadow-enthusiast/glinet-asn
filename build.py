@@ -15,10 +15,10 @@ import tarfile
 from cryptography.hazmat.primitives import serialization as ser
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-VERSION = "1.0.1-1"
+VERSION = "1.0.2-1"
 NAME = "glinet-asn"
 DESC = ("ASN lists for VPN Policy. Open the tunnel, Specified Domain / IP List, Subscription URL and enter "
-        "http://127.0.0.1:8095/asn/62041,32934,example.com with your own ASNs, domains and networks.")
+        "http://127.0.0.1:8095/asn/62041+32934+example.com with your own ASNs, domains and networks.")
 here = pathlib.Path(__file__).resolve().parent
 dist = here / "dist"
 

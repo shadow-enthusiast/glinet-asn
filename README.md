@@ -39,10 +39,12 @@ LuCI: upload the new `.ipk`. Plug-ins: run the new `glinet-asn-setup.sh`, then u
 In the tunnel's list, choose Subscription URL and enter:
 
 ```
-http://127.0.0.1:8095/asn/62041,32934,example.com
+http://127.0.0.1:8095/asn/62041+32934+example.com
 ```
 
-Up to 64 items, separated by commas: ASNs (`62041` or `AS62041`), domains, IPv4 addresses and networks. Add the item `v6` to include the IPv6 networks of those ASNs as well.
+Up to 64 items, separated by `+`: ASNs (`62041` or `AS62041`), domains, IPv4 addresses and networks. Add the item `v6` to include the IPv6 networks of those ASNs as well.
+
+Commas do not work in place of `+`: the admin panel rejects such a URL with the error `Illegal parameter [-32602]`, and the request never reaches the plugin.
 
 The address is reachable only from the router itself; it does not open in a browser on your computer.
 

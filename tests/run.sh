@@ -40,11 +40,13 @@ ok "rc.d link" "$(readlink /etc/rc.d/S49glinet-asn)" ../init.d/glinet-asn
 sleep 1
 ok "one ASN" "$(code $B/62041)" 200; cat /tmp/body
 a=$(wc -l < /tmp/body)
-ok "mixed list" "$(code $B/AS62041,32934,example.com,10.1.0.0/16,1.2.3.4.txt)" 200
+ok "mixed list" "$(code $B/AS62041+32934+example.com+10.1.0.0/16+1.2.3.4.txt)" 200
 ok "domain present" "$(grep -c '^example.com$' /tmp/body)" 1
 ok "network present" "$(grep -c '^10.1.0.0/16$' /tmp/body)" 1
 ok "address present" "$(grep -c '^1.2.3.4$' /tmp/body)" 1
 [ "$(wc -l < /tmp/body)" -gt $((a+10)) ]; ok "both ASNs merged" $? 0
+cp /tmp/body /tmp/plus
+for u in AS62041,32934,example.com,10.1.0.0/16,1.2.3.4 AS62041%2C32934%2Cexample.com%2C10.1.0.0/16%2C1.2.3.4; do ok "separator in $u" "$(code $B/$u)" 200; cmp /tmp/plus /tmp/body; ok "same list" $? 0; done
 ok "no v6 by default" "$(grep -c : /tmp/body)" 0
 ok "v6" "$(code $B/62041,v6)" 200; [ "$(grep -c : /tmp/body)" -gt 0 ]; ok "v6 present" $? 0
 for u in "" /abc /0 /4294967296 /62041,bad_domain /62041,1.2.3.0/0 '/62041,$(id)' '/%60id%60' '/62041,..%2f..%2fetc'; do ok "reject $u" "$(code "$B$u")" 400; done
@@ -77,9 +79,12 @@ ok "empty ASN, RIPE down" "$(code $B/62041,4294967295)" 200; ok "networks stay" 
 echo 1.1.1.0/24 > /tmp/glinet-asn/4294967295.v4; touch -t 202601010000 /tmp/glinet-asn/4294967295.v4
 ok "older copy wins over 404" "$(code $B/62041,4294967295)" 200; ok "copy used" "$(grep -c '^1.1.1.0/24$' /tmp/body)" 1
 cp /tmp/asn.orig $W; rm -rf /tmp/glinet-asn
+echo "--- the admin panel accepts the URL"
+for u in 62041+32934+example.com+10.1.0.0/16+v6 AS62041.txt 62041%2C32934 $(sed -n 's#.*/asn/\([^"]*\)"$#\1#p' /t/package/control/postinst); do lua /t/tests/validator.lua "$B/$u"; ok "accepted: $u" $? 0; done
+lua /t/tests/validator.lua "$B/62041,32934"; ok "a comma is rejected (the test really checks)" $? 1
 echo "--- GL.iNet importer"
-lua /t/tests/importer.lua "$B/62041,32934,example.com"; ok "importer" $? 0
-lua /t/tests/importer.lua "$B/62041,32934,example.com,4294967295"; ok "importer, list with an empty ASN" $? 0
+lua /t/tests/importer.lua "$B/62041+32934+example.com"; ok "importer" $? 0
+lua /t/tests/importer.lua "$B/62041+32934+example.com+4294967295"; ok "importer, list with an empty ASN" $? 0
 lua /t/tests/importer.lua "$B/4294967295"
 r=$(rpc remove_package '{"name":"glinet-asn","force":false}'); echo "$r"
 ok "nothing left" "$(ls -d /usr/share/glinet-asn /etc/init.d/glinet-asn /etc/rc.d/S49glinet-asn /tmp/glinet-asn 2>/dev/null)" ""

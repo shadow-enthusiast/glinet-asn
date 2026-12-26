@@ -1,5 +1,6 @@
 #!/bin/sh
-# GET /asn/<item>,<item>,...   items: 62041 | AS62041 | example.com | 1.2.3.0/24 | v6
+# GET /asn/<item>+<item>+...   items: 62041 | AS62041 | example.com | 1.2.3.0/24 | v6
+# Commas work too, but the admin panel rejects a URL with a comma (error -32602).
 CACHE=/tmp/glinet-asn
 TTL=21600        # seconds a downloaded ASN stays fresh
 MAX_ITEMS=64
@@ -81,10 +82,10 @@ stale() {
 
 list=${PATH_INFO#/}
 list=${list%.txt}
-[ -n "$list" ] || fail "400 Bad Request" "Usage: /asn/62041,32934,example.com,1.2.3.0/24 (add v6 for IPv6 networks)"
+[ -n "$list" ] || fail "400 Bad Request" "Usage: /asn/62041+32934+example.com+1.2.3.0/24 (add v6 for IPv6 networks)"
 
 asns= plain= fams=v4 count=0
-IFS=,
+IFS=,+
 for item in $list; do
 	[ -n "$item" ] || continue
 	count=$((count + 1))
