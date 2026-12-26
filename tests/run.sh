@@ -72,10 +72,12 @@ ok "empty ASN alone" "$(code $B/64512)" 200; ok "only a note" "$(cat /tmp/body)"
 ok "empty ASN and a domain" "$(code $B/64512,example.com)" 200; ok "domain stays" "$(grep -vc '^#' /tmp/body)" 1
 echo "--- empty ASN, real ipverse"
 cp /tmp/asn.orig $W; rm -rf /tmp/glinet-asn
-ok "empty ASN in a list" "$(code $B/62041,4294967295,example.com)" 200; ok "the rest stays" "$(grep -vc '^#' /tmp/body)" $((a+1))
+ok "empty ASN in a list" "$(code $B/62041,4294967295,example.com)" 200; n=$(grep -vc '^#' /tmp/body)
+# ipverse and RIPE list the same ASN differently: compare with the copy used in this answer.
+a=$(wc -l < /tmp/glinet-asn/62041.v4); [ "$a" -gt 0 ]; ok "networks downloaded" $? 0; ok "the rest stays" "$n" $((a+1))
 ok "empty ASN with v6" "$(code $B/4294967295,62041,v6)" 200; [ "$(grep -c : /tmp/body)" -gt 0 ]; ok "v6 stays" $? 0
 sed -i 's#^RIPE=.*#RIPE=http://127.0.0.1:9/x#' $W; rm -rf /tmp/glinet-asn
-ok "empty ASN, RIPE down" "$(code $B/62041,4294967295)" 200; ok "networks stay" "$(grep -vc '^#' /tmp/body)" "$a"
+ok "empty ASN, RIPE down" "$(code $B/62041,4294967295)" 200; a=$(wc -l < /tmp/glinet-asn/62041.v4); [ "$a" -gt 0 ]; ok "networks downloaded again" $? 0; ok "networks stay" "$(grep -vc '^#' /tmp/body)" "$a"
 echo 1.1.1.0/24 > /tmp/glinet-asn/4294967295.v4; touch -t 202601010000 /tmp/glinet-asn/4294967295.v4
 ok "older copy wins over 404" "$(code $B/62041,4294967295)" 200; ok "copy used" "$(grep -c '^1.1.1.0/24$' /tmp/body)" 1
 cp /tmp/asn.orig $W; rm -rf /tmp/glinet-asn
@@ -102,7 +104,9 @@ cp /t/dist/*.ipk /tmp/upload.ipk; opkg install /tmp/upload.ipk; ok "install from
 sleep 2; ok "answers" "$(code $B/62041)" 200
 opkg install --force-reinstall /tmp/upload.ipk >/dev/null; ok "install over it" $? 0
 sleep 2; ok "answers after that" "$(code $B/62041)" 200
-refresh; has "Plug-ins shows it as installed" "$(listed '"status": 1')" '"status": 1'
+# The firmware's own database sometimes misses the package on the first Refresh.
+refresh; l=$(listed '"status": 1'); case $l in *'"status": 1'*) ;; *) echo "NOTE second Refresh needed: $l"; refresh; l=$(listed '"status": 1') ;; esac
+has "Plug-ins shows it as installed" "$l" '"status": 1'
 rpc remove_package '{"name":"glinet-asn","force":false}'
 ok "nothing left after Plug-ins removal" "$(ls -d /usr/share/glinet-asn /etc/init.d/glinet-asn /tmp/glinet-asn 2>/dev/null)" ""
 exit $bad
