@@ -66,10 +66,21 @@ sleep 1
 sed -i 's#^RIPE=.*#RIPE=http://127.0.0.1:8099/ok#' $W; rm -f /tmp/glinet-asn/62041.*
 ok "ripe fallback" "$(code $B/62041)" 200; cat /tmp/body
 sed -i 's#^RIPE=.*#RIPE=http://127.0.0.1:8099/empty#' $W; rm -f /tmp/glinet-asn/62041.*
-ok "ASN without networks" "$(code $B/64512)" 404; cat /tmp/body
+ok "empty ASN alone" "$(code $B/64512)" 200; ok "only a note" "$(cat /tmp/body)" "# AS64512 has no networks"
+ok "empty ASN and a domain" "$(code $B/64512,example.com)" 200; ok "domain stays" "$(grep -vc '^#' /tmp/body)" 1
+echo "--- empty ASN, real ipverse"
+cp /tmp/asn.orig $W; rm -rf /tmp/glinet-asn
+ok "empty ASN in a list" "$(code $B/62041,4294967295,example.com)" 200; ok "the rest stays" "$(grep -vc '^#' /tmp/body)" $((a+1))
+ok "empty ASN with v6" "$(code $B/4294967295,62041,v6)" 200; [ "$(grep -c : /tmp/body)" -gt 1 ]; ok "v6 stays" $? 0
+sed -i 's#^RIPE=.*#RIPE=http://127.0.0.1:9/x#' $W; rm -rf /tmp/glinet-asn
+ok "empty ASN, RIPE down" "$(code $B/62041,4294967295)" 200; ok "networks stay" "$(grep -vc '^#' /tmp/body)" "$a"
+echo 1.1.1.0/24 > /tmp/glinet-asn/4294967295.v4; touch -t 202601010000 /tmp/glinet-asn/4294967295.v4
+ok "older copy wins over 404" "$(code $B/62041,4294967295)" 200; ok "copy used" "$(grep -c '^1.1.1.0/24$' /tmp/body)" 1
 cp /tmp/asn.orig $W; rm -rf /tmp/glinet-asn
 echo "--- GL.iNet importer"
 lua /t/tests/importer.lua "$B/62041,32934,example.com"; ok "importer" $? 0
+lua /t/tests/importer.lua "$B/62041,32934,example.com,4294967295"; ok "importer, list with an empty ASN" $? 0
+lua /t/tests/importer.lua "$B/4294967295"
 r=$(rpc remove_package '{"name":"glinet-asn","force":false}'); echo "$r"
 ok "nothing left" "$(ls -d /usr/share/glinet-asn /etc/init.d/glinet-asn /etc/rc.d/S49glinet-asn /tmp/glinet-asn 2>/dev/null)" ""
 ok "port closed" "$(code $B/62041)" 000

@@ -30,7 +30,8 @@ nets() {
 }
 
 # download <ipverse|ripe> <key>...   key: <asn>.<v4|v6>
-# Leaves new.<key> only for transfers that finished completely.
+# Stores <key> after a complete answer. none.<key> marks an ASN that ipverse does not know
+# or lists without networks.
 download() {
 	src=$1; shift
 	conf=$CACHE/curl.conf
@@ -38,6 +39,7 @@ download() {
 	for key; do
 		asn=${key%.*} fam=${key#*.}
 		rm -f "$CACHE/raw.$key"
+		[ "$src" = ripe ] || rm -f "$CACHE/none.$key"
 		if [ "$src" = ipverse ]; then
 			u=$IPVERSE/$asn/ip$fam-aggregated.txt
 		else
@@ -46,13 +48,17 @@ download() {
 		printf 'url = "%s"\noutput = "%s"\n' "$u" "$CACHE/raw.$key" >> "$conf"
 	done
 	curl -sfL -Z --parallel-max 6 --connect-timeout 4 -m 8 \
-		-w '%{exitcode} %{filename_effective}\n' -K "$conf" 2>/dev/null > "$CACHE/result"
+		-w '%{exitcode} %{http_code} %{filename_effective}\n' -K "$conf" 2>/dev/null > "$CACHE/result"
 	for key; do
 		raw=$CACHE/raw.$key fam=${key#*.}
-		if [ -f "$raw" ] && grep -qxF "0 $raw" "$CACHE/result"; then
+		if [ -f "$raw" ] && grep -qxF "0 200 $raw" "$CACHE/result"; then
 			if [ "$src" = ipverse ]; then
 				nets "$fam" < "$raw" | sort -u > "$CACHE/new.$key"
-				[ -s "$CACHE/new.$key" ] && mv "$CACHE/new.$key" "$CACHE/$key"
+				if [ -s "$CACHE/new.$key" ]; then
+					mv "$CACHE/new.$key" "$CACHE/$key"
+				elif grep -q '^#' "$raw"; then
+					: > "$CACHE/none.$key"
+				fi
 			elif [ "$(jsonfilter -i "$raw" -e '@.status' 2>/dev/null)" = ok ]; then
 				# An empty answer is stored too: this ASN has no networks of this family.
 				jsonfilter -i "$raw" -e '@.data.prefixes[*].prefix' 2>/dev/null |
@@ -60,6 +66,8 @@ download() {
 				[ -s "$CACHE/new.$key" ] || [ ! -s "$CACHE/$key" ] &&
 					mv "$CACHE/new.$key" "$CACHE/$key"
 			fi
+		elif [ "$src" = ipverse ] && grep -qxF "22 404 $raw" "$CACHE/result"; then
+			: > "$CACHE/none.$key"
 		fi
 		rm -f "$raw" "$CACHE/new.$key"
 	done
@@ -109,21 +117,30 @@ need=$(stale $keys)
 need=$(stale $keys)
 [ -z "$need" ] || download ripe $need
 
-# One ASN without data fails the whole request: the router then keeps its old list.
+# RIPE did not answer: believe ipverse that the ASN is empty, unless an older copy says otherwise.
+for key in $need; do
+	[ -f "$CACHE/$key" ] || [ ! -f "$CACHE/none.$key" ] || : > "$CACHE/$key"
+done
+
+# An ASN without networks is skipped. A failed download fails the whole request:
+# the router then keeps its old list.
+empty=
 for a in $asns; do
 	have=0
 	for f in $fams; do
 		[ -f "$CACHE/$a.$f" ] || fail "502 Bad Gateway" "AS$a: could not download the $f networks"
 		[ ! -s "$CACHE/$a.$f" ] || have=1
 	done
-	[ $have = 1 ] || fail "404 Not Found" "AS$a: announces no networks"
+	[ $have = 1 ] || empty="$empty $a"
 done
+[ -z "$empty" ] || logger -t glinet-asn "skipped, no networks:$empty" 2>/dev/null
 for key in $(stale $keys); do
 	logger -t glinet-asn "AS$key: download failed, using the previous copy" 2>/dev/null
 done
 
 out=$CACHE/out
 : > "$out"
+for a in $empty; do echo "# AS$a has no networks"; done >> "$out"
 for p in $plain; do echo "$p"; done >> "$out"
 for f in $fams; do
 	for a in $asns; do cat "$CACHE/$a.$f"; done | sort -u > "$CACHE/nets"

@@ -47,7 +47,8 @@ Up to 64 items, separated by commas: ASNs (`62041` or `AS62041`), domains, IPv4 
 The address is reachable only from the router itself; it does not open in a browser on your computer.
 
 - Networks come from [ipverse](https://github.com/ipverse/as-ip-blocks), with [RIPEstat](https://stat.ripe.net/docs/02.data-api/announced-prefixes.html) as a fallback. They are cached in memory for 6 hours.
-- If the sources are unavailable, the previous copy is served. If there is none, the address returns an error and the admin panel keeps the old list: an incomplete list is never served.
+- If the sources are unavailable, the previous copy is served. If there is none, the address returns an error and the admin panel keeps the old list: a list with ASNs that failed to download is never served.
+- An ASN without networks is skipped and the rest of the list works. The skip is shown in the router log and in a `# AS… has no networks` line at the top of the list.
 - Large ASNs (AS16509 Amazon: more than 5000 networks) use up router memory.
 
 ## Building
