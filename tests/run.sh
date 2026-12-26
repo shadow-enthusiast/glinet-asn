@@ -8,7 +8,8 @@ cp /t/tests/rc.common.stub /etc/rc.common; chmod 755 /etc/rc.common
 # The backend of Applications > Plug-ins, called the way the admin panel calls it.
 rpc() {
 	j="{\"object\":\"plugins\",\"method\":\"$1\",\"args\":$2}"
-	printf "%s" "$j" | REQUEST_METHOD=POST REQUEST_URI=/rpc CONTENT_LENGTH=${#j} LD_PRELOAD=/n/online.so /www/cgi-bin/glc | tail -n 1; echo
+	printf "%s" "$j" > /tmp/request   # glc reads the body with a single read()
+	REQUEST_METHOD=POST REQUEST_URI=/rpc CONTENT_LENGTH=${#j} LD_PRELOAD=/n/online.so /www/cgi-bin/glc < /tmp/request | tail -n 1; echo
 }
 has() { case $2 in *"$3"*) echo "ok   $1" ;; *) echo "FAIL $1: $2"; bad=1 ;; esac; }
 state() { rpc get_list '{"status":4,"search_condition":"glinet-asn","limit":8,"page":1}'; }
@@ -75,4 +76,10 @@ echo "--- remove the source"
 sh /t/dist/glinet-asn-setup.sh remove; ok "setup remove" $? 0
 ok "no traces" "$(ls -d /etc/glinet-asn-feed /usr/share/glinet-asn /etc/init.d/glinet-asn /var/opkg-lists/glinet_asn* 2>/dev/null; grep -l glinet.asn /etc/opkg/customfeeds.conf /etc/sysupgrade.conf /etc/opkg/keys/*)" ""
 ok "foreign keep line kept" "$(grep -c /etc/keepme /etc/sysupgrade.conf)" 1
+echo "--- the .ipk alone, as LuCI installs an uploaded package"
+cp /t/dist/*.ipk /tmp/upload.ipk; opkg install /tmp/upload.ipk; ok "install from file" $? 0
+sleep 2; ok "answers" "$(code $B/62041)" 200
+refresh; has "Plug-ins shows it as installed" "$(state)" '"status": 1'
+rpc remove_package '{"name":"glinet-asn","force":false}'
+ok "nothing left after Plug-ins removal" "$(ls -d /usr/share/glinet-asn /etc/init.d/glinet-asn /tmp/glinet-asn 2>/dev/null)" ""
 exit $bad
