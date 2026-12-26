@@ -17,6 +17,6 @@ python3 "$here/tests/carve.py" "$work/fw.bin" "$work/root.sqfs"
 mkdir "$work/mnt" "$work/n"
 mount -t squashfs -o loop,ro,nodev,nosuid "$work/root.sqfs" "$work/mnt"
 tar -C "$work/mnt" --exclude=./dev --exclude=./proc --exclude=./sys -c . | docker import --platform "$platform" - "glinet-$1" >/dev/null
-clang --target=$target -fuse-ld=lld -shared -fPIC -nostdlib -Wl,--hash-style=sysv -o "$work/n/online.so" "$here/tests/online.c"
+clang --target=$target -fuse-ld=lld -fno-builtin -shared -fPIC -nostdlib -Wl,--hash-style=sysv -o "$work/n/online.so" "$here/tests/online.c"
 # /tmp is RAM on the router too
 docker run --rm --platform "$platform" --tmpfs /tmp:exec -v "$here:/t:ro" -v "$work/n:/n:ro" "glinet-$1" /bin/sh /t/tests/run.sh

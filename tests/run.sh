@@ -8,7 +8,7 @@ cp /t/tests/rc.common.stub /etc/rc.common; chmod 755 /etc/rc.common
 # The backend of Applications > Plug-ins, called the way the admin panel calls it.
 rpc() {
 	j="{\"object\":\"plugins\",\"method\":\"$1\",\"args\":$2}"
-	printf "%s" "$j" > /tmp/request   # glc reads the body with a single read()
+	printf "%s" "$j" > /tmp/request
 	REQUEST_METHOD=POST REQUEST_URI=/rpc CONTENT_LENGTH=${#j} LD_PRELOAD=/n/online.so /www/cgi-bin/glc < /tmp/request | tail -n 1; echo
 }
 has() { case $2 in *"$3"*) echo "ok   $1" ;; *) echo "FAIL $1: $2"; bad=1 ;; esac; }
