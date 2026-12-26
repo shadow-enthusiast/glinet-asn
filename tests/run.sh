@@ -17,6 +17,8 @@ refresh() {
 	rpc update_repository '{}'; n=0
 	while sleep 1; n=$((n+1)); [ $n -lt 90 ]; do rpc get_repository_status '{}' | grep -q '"status": 1' || [ $n -lt 3 ] || break; done
 }
+# The list is empty for a moment while its database is rebuilt.
+listed() { n=0; while l=$(state); n=$((n+1)); [ $n -lt 30 ]; do case $l in *"$1"*) break ;; esac; sleep 1; done; echo "$l"; }
 sed -i 's/^src/#src/' /etc/opkg/distfeeds.conf   # no vendor feeds in the test
 # The backend looks for the router's overlayfs line in df; pretend that 1 MB of flash is free.
 rm -f /bin/df; printf '#!/bin/sh\necho "overlayfs:/overlay 8192 7168 1024 88%% /"\n' > /bin/df; chmod 755 /bin/df
@@ -30,10 +32,10 @@ rpc get_config "{}"
 mv /etc/opkg/keys/$(cat /etc/glinet-asn-feed/keyid) /tmp/key
 refresh; has "without the key the package is not offered" "$(state)" '"packages": []'
 mv /tmp/key /etc/opkg/keys/$(cat /etc/glinet-asn-feed/keyid)
-refresh; l=$(state); echo "$l"; has "package offered" "$l" '"name": "glinet-asn"'
+refresh; l=$(listed glinet-asn); echo "$l"; has "package offered" "$l" '"name": "glinet-asn"'
 opkg uninstall_pkg_total_size glinet-asn
 r=$(rpc install_package '{"name":["glinet-asn"]}'); echo "$r"; has "install" "$r" "Subscription URL"
-sleep 1; l=$(state); echo "$l"; has "shown as installed" "$l" '"status": 1'; has "can be uninstalled" "$l" '"uninstallable": true'
+l=$(listed '"status": 1'); echo "$l"; has "shown as installed" "$l" '"status": 1'; has "can be uninstalled" "$l" '"uninstallable": true'
 ok "rc.d link" "$(readlink /etc/rc.d/S49glinet-asn)" ../init.d/glinet-asn
 sleep 1
 ok "one ASN" "$(code $B/62041)" 200; cat /tmp/body
@@ -71,7 +73,7 @@ lua /t/tests/importer.lua "$B/62041,32934,example.com"; ok "importer" $? 0
 r=$(rpc remove_package '{"name":"glinet-asn","force":false}'); echo "$r"
 ok "nothing left" "$(ls -d /usr/share/glinet-asn /etc/init.d/glinet-asn /etc/rc.d/S49glinet-asn /tmp/glinet-asn 2>/dev/null)" ""
 ok "port closed" "$(code $B/62041)" 000
-l=$(state); echo "$l"; has "offered again after removal" "$l" '"status": 0'
+l=$(listed '"status": 0'); echo "$l"; has "offered again after removal" "$l" '"status": 0'
 for p in curl jsonfilter uhttpd flock; do has "$p still installed" "$(opkg list-installed $p)" "$p"; done
 r=$(rpc install_package '{"name":["glinet-asn"]}'); has "install again" "$r" "Subscription URL"
 sleep 2; ok "works again" "$(code $B/62041)" 200
@@ -84,7 +86,7 @@ cp /t/dist/*.ipk /tmp/upload.ipk; opkg install /tmp/upload.ipk; ok "install from
 sleep 2; ok "answers" "$(code $B/62041)" 200
 opkg install --force-reinstall /tmp/upload.ipk >/dev/null; ok "install over it" $? 0
 sleep 2; ok "answers after that" "$(code $B/62041)" 200
-refresh; has "Plug-ins shows it as installed" "$(state)" '"status": 1'
+refresh; has "Plug-ins shows it as installed" "$(listed '"status": 1')" '"status": 1'
 rpc remove_package '{"name":"glinet-asn","force":false}'
 ok "nothing left after Plug-ins removal" "$(ls -d /usr/share/glinet-asn /etc/init.d/glinet-asn /tmp/glinet-asn 2>/dev/null)" ""
 exit $bad
