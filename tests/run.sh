@@ -18,6 +18,8 @@ refresh() {
 	while sleep 1; n=$((n+1)); [ $n -lt 90 ]; do rpc get_repository_status '{}' | grep -q '"status": 1' || [ $n -lt 3 ] || break; done
 }
 sed -i 's/^src/#src/' /etc/opkg/distfeeds.conf   # no vendor feeds in the test
+# The backend looks for the router's overlayfs line in df; pretend that 1 MB of flash is free.
+rm -f /bin/df; printf '#!/bin/sh\necho "overlayfs:/overlay 8192 7168 1024 88%% /"\n' > /bin/df; chmod 755 /bin/df
 echo "--- Plug-ins page"
 echo '/etc/keepme' >> /etc/sysupgrade.conf
 sh /t/dist/glinet-asn-setup.sh; ok "setup" $? 0
@@ -29,6 +31,7 @@ mv /etc/opkg/keys/$(cat /etc/glinet-asn-feed/keyid) /tmp/key
 refresh; has "without the key the package is not offered" "$(state)" '"packages": []'
 mv /tmp/key /etc/opkg/keys/$(cat /etc/glinet-asn-feed/keyid)
 refresh; l=$(state); echo "$l"; has "package offered" "$l" '"name": "glinet-asn"'
+opkg uninstall_pkg_total_size glinet-asn
 r=$(rpc install_package '{"name":["glinet-asn"]}'); echo "$r"; has "install" "$r" "Subscription URL"
 sleep 1; l=$(state); echo "$l"; has "shown as installed" "$l" '"status": 1'; has "can be uninstalled" "$l" '"uninstallable": true'
 ok "rc.d link" "$(readlink /etc/rc.d/S49glinet-asn)" ../init.d/glinet-asn
@@ -79,6 +82,8 @@ ok "foreign keep line kept" "$(grep -c /etc/keepme /etc/sysupgrade.conf)" 1
 echo "--- the .ipk alone, as LuCI installs an uploaded package"
 cp /t/dist/*.ipk /tmp/upload.ipk; opkg install /tmp/upload.ipk; ok "install from file" $? 0
 sleep 2; ok "answers" "$(code $B/62041)" 200
+opkg install --force-reinstall /tmp/upload.ipk >/dev/null; ok "install over it" $? 0
+sleep 2; ok "answers after that" "$(code $B/62041)" 200
 refresh; has "Plug-ins shows it as installed" "$(state)" '"status": 1'
 rpc remove_package '{"name":"glinet-asn","force":false}'
 ok "nothing left after Plug-ins removal" "$(ls -d /usr/share/glinet-asn /etc/init.d/glinet-asn /tmp/glinet-asn 2>/dev/null)" ""

@@ -6,20 +6,33 @@ The package serves the networks of the ASNs you choose at a local address on the
 
 ## Installation
 
-1. Download `glinet-asn-setup.sh` from Releases and run this once on your computer (the password is the same as for the admin panel):
+The files are in Releases. There are two ways to install, with the same result.
+
+### With LuCI, no terminal
+
+1. System → Advanced Settings: install LuCI if it is not there yet, and open it.
+2. In LuCI: System → Software → Upload Package… → `glinet-asn_…_all.ipk` → Install.
+
+After Refresh, the package appears in Applications → Plug-ins, where you can also uninstall it. To install it again, upload the file again.
+
+### With Plug-ins
+
+1. Run this once on your computer (the password is the same as for the admin panel):
 
    ```
    ssh root@192.168.8.1 'cat > /tmp/s.sh && sh /tmp/s.sh' < glinet-asn-setup.sh
    ```
 
-   The script puts the package source and its key on the router. Without the key, the firmware silently skips the source, and the admin panel has no way to add a key.
+   The script puts the package source and its key on the router. Without the key, the firmware silently skips the source. Neither Plug-ins nor the Software page in LuCI can add keys: they only edit `.conf` files.
 2. Applications → Plug-ins → Refresh → find `glinet-asn` → Install.
 
 To remove it, click Uninstall in the same place. The source stays, so the package can be installed again even without internet access.
 
-To remove the source as well: `ssh root@192.168.8.1 'cat > /tmp/s.sh && sh /tmp/s.sh remove' < glinet-asn-setup.sh`
+To remove both the package and the source: `ssh root@192.168.8.1 'cat > /tmp/s.sh && sh /tmp/s.sh remove' < glinet-asn-setup.sh`
 
-To update, run the new `glinet-asn-setup.sh`, then uninstall and reinstall the package in Plug-ins.
+### Updating
+
+LuCI: upload the new `.ipk`. Plug-ins: run the new `glinet-asn-setup.sh`, then uninstall and reinstall the package.
 
 ## Usage
 
