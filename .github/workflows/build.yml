@@ -9,13 +9,13 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Tag must match the version in build.py
         if: github.ref_type == 'tag'
         run: grep -q "^VERSION = \"${GITHUB_REF_NAME#v}-" build.py
       - run: pip install --break-system-packages cryptography
       - run: python3 build.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: dist, path: dist/, if-no-files-found: error }
   test:
     needs: build
@@ -25,12 +25,12 @@ jobs:
       fail-fast: false
       matrix: { model: [mg1300, be3600] }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with: { name: dist, path: dist }
-      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-qemu-action@v4
         with: { platforms: "arm64,mipsle" }
-      - run: sudo apt-get update && sudo apt-get install -y gcc-mipsel-linux-gnu gcc-aarch64-linux-gnu
+      - run: sudo apt-get update && sudo apt-get install -y clang lld
       - run: sudo bash tests/firmware.sh ${{ matrix.model }}
   release:
     needs: test
@@ -39,7 +39,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: dist, path: dist }
       - run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes "See README.md for installation."
         env: { GH_TOKEN: "${{ github.token }}" }
