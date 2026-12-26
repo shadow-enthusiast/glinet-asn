@@ -1,0 +1,137 @@
+#!/bin/sh
+# GET /asn/<item>,<item>,...   items: 62041 | AS62041 | example.com | 1.2.3.0/24 | v6
+CACHE=/tmp/glinet-asn
+TTL=21600        # seconds a downloaded ASN stays fresh
+MAX_ITEMS=64
+MAX_NETS=60000   # the router's ipset holds 65536 entries
+IPVERSE=https://raw.githubusercontent.com/ipverse/as-ip-blocks/master/as
+RIPE=https://stat.ripe.net/data/announced-prefixes/data.json
+
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+set -f
+umask 077
+
+fail() {
+	logger -t glinet-asn "$2" 2>/dev/null
+	printf 'Status: %s\r\nContent-Type: text/plain\r\n\r\n%s\n' "$1" "$2"
+	exit 0
+}
+
+fresh() {
+	[ -f "$1" ] && [ $(( $(date +%s) - $(date -r "$1" +%s) )) -lt $TTL ]
+}
+
+# Keep only networks of one family. /0 is never a valid announcement.
+nets() {
+	case $1 in
+	v4) grep -E '^([0-9]{1,3}\.){3}[0-9]{1,3}/([1-9]|[12][0-9]|3[0-2])$' ;;
+	v6) grep -E '^[0-9a-fA-F:]*:[0-9a-fA-F:]*/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])$' ;;
+	esac
+}
+
+# download <ipverse|ripe> <key>...   key: <asn>.<v4|v6>
+# Leaves new.<key> only for transfers that finished completely.
+download() {
+	src=$1; shift
+	conf=$CACHE/curl.conf
+	: > "$conf"
+	for key; do
+		asn=${key%.*} fam=${key#*.}
+		rm -f "$CACHE/raw.$key"
+		if [ "$src" = ipverse ]; then
+			u=$IPVERSE/$asn/ip$fam-aggregated.txt
+		else
+			u=$RIPE?resource=AS$asn
+		fi
+		printf 'url = "%s"\noutput = "%s"\n' "$u" "$CACHE/raw.$key" >> "$conf"
+	done
+	curl -sfL -Z --parallel-max 6 --connect-timeout 4 -m 8 \
+		-w '%{exitcode} %{filename_effective}\n' -K "$conf" 2>/dev/null > "$CACHE/result"
+	for key; do
+		raw=$CACHE/raw.$key fam=${key#*.}
+		if [ -f "$raw" ] && grep -qxF "0 $raw" "$CACHE/result"; then
+			if [ "$src" = ipverse ]; then
+				nets "$fam" < "$raw" | sort -u > "$CACHE/new.$key"
+				[ -s "$CACHE/new.$key" ] && mv "$CACHE/new.$key" "$CACHE/$key"
+			elif [ "$(jsonfilter -i "$raw" -e '@.status' 2>/dev/null)" = ok ]; then
+				# An empty answer is stored too: this ASN has no networks of this family.
+				jsonfilter -i "$raw" -e '@.data.prefixes[*].prefix' 2>/dev/null |
+					nets "$fam" | sort -u > "$CACHE/new.$key"
+				[ -s "$CACHE/new.$key" ] || [ ! -s "$CACHE/$key" ] &&
+					mv "$CACHE/new.$key" "$CACHE/$key"
+			fi
+		fi
+		rm -f "$raw" "$CACHE/new.$key"
+	done
+}
+
+stale() {
+	for key; do
+		fresh "$CACHE/$key" || printf '%s ' "$key"
+	done
+}
+
+list=${PATH_INFO#/}
+list=${list%.txt}
+[ -n "$list" ] || fail "400 Bad Request" "Usage: /asn/62041,32934,example.com,1.2.3.0/24 (add v6 for IPv6 networks)"
+
+asns= plain= fams=v4 count=0
+IFS=,
+for item in $list; do
+	[ -n "$item" ] || continue
+	count=$((count + 1))
+	n=${item#[Aa][Ss]}
+	if [ "$item" = v6 ]; then
+		fams="v4 v6"
+	elif printf '%s\n' "$n" | grep -qE '^[1-9][0-9]{0,9}$' &&
+		{ [ ${#n} -lt 10 ] || [ "$(printf '%s\n4294967295\n' "$n" | sort | tail -n 1)" = 4294967295 ]; }; then
+		case " $asns " in *" $n "*) ;; *) asns="$asns $n" ;; esac
+	elif printf '%s\n' "$item" | grep -qE '^([0-9]{1,3}\.){3}[0-9]{1,3}(/([1-9]|[12][0-9]|3[0-2]))?$|^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?\.[A-Za-z][A-Za-z0-9-]*[A-Za-z0-9]$'; then
+		plain="$plain $item"
+	else
+		fail "400 Bad Request" "Not an ASN, domain or IPv4 network: $(printf '%s' "$item" | tr -cd 'A-Za-z0-9.:/_-')"
+	fi
+done
+unset IFS
+[ $count -le $MAX_ITEMS ] || fail "400 Bad Request" "Too many items: $count, the limit is $MAX_ITEMS"
+[ -n "$asns$plain" ] || fail "400 Bad Request" "The list is empty"
+
+mkdir -p "$CACHE" || fail "500 Internal Server Error" "Cannot create $CACHE"
+exec 9> "$CACHE/lock"
+flock 9
+
+keys=
+for a in $asns; do
+	for f in $fams; do keys="$keys $a.$f"; done
+done
+need=$(stale $keys)
+[ -z "$need" ] || download ipverse $need
+need=$(stale $keys)
+[ -z "$need" ] || download ripe $need
+
+# One ASN without data fails the whole request: the router then keeps its old list.
+for a in $asns; do
+	have=0
+	for f in $fams; do
+		[ -f "$CACHE/$a.$f" ] || fail "502 Bad Gateway" "AS$a: could not download the $f networks"
+		[ ! -s "$CACHE/$a.$f" ] || have=1
+	done
+	[ $have = 1 ] || fail "404 Not Found" "AS$a: announces no networks"
+done
+for key in $(stale $keys); do
+	logger -t glinet-asn "AS$key: download failed, using the previous copy" 2>/dev/null
+done
+
+out=$CACHE/out
+: > "$out"
+for p in $plain; do echo "$p"; done >> "$out"
+for f in $fams; do
+	for a in $asns; do cat "$CACHE/$a.$f"; done | sort -u > "$CACHE/nets"
+	total=$(wc -l < "$CACHE/nets")
+	[ "$total" -le $MAX_NETS ] ||
+		fail "507 Insufficient Storage" "Too many $f networks: $total, the limit is $MAX_NETS"
+	cat "$CACHE/nets" >> "$out"
+done
+
+printf 'Status: 200 OK\r\nContent-Type: text/plain\r\nETag: "%s"\r\n\r\n' "$(md5sum < "$out" | cut -c1-32)"
+[ "$REQUEST_METHOD" = HEAD ] || cat "$out"

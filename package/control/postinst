@@ -1,0 +1,7 @@
+#!/bin/sh
+[ "${IPKG_NO_SCRIPT}" = "1" ] && exit 0
+[ -s "${IPKG_INSTROOT}/lib/functions.sh" ] || exit 0
+. "${IPKG_INSTROOT}/lib/functions.sh"
+default_postinst "$0" "$@"
+echo "Subscription URL for VPN Policy: http://127.0.0.1:8095/asn/62041,32934,example.com"
+exit 0

@@ -1,0 +1,5 @@
+#!/bin/sh
+[ -n "$IPKG_INSTROOT" ] && exit 0
+for tool in uhttpd curl jsonfilter flock md5sum; do
+	command -v "$tool" >/dev/null || { echo "glinet-asn: this firmware has no $tool" >&2; exit 1; }
+done

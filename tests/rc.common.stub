@@ -1,0 +1,14 @@
+#!/bin/sh
+# Minimal stand-in for OpenWrt rc.common + procd, for tests in a container.
+i=$1; . "$i"
+procd_open_instance() { :; }
+procd_set_param() { [ "$1" = command ] && { shift; CMD="$*"; }; return 0; }
+procd_close_instance() { $CMD >/dev/null 2>&1 & echo $! > /tmp/stub.pid; }
+stop() { [ -f /tmp/stub.pid ] && kill "$(cat /tmp/stub.pid)" 2>/dev/null; rm -f /tmp/stub.pid; return 0; }
+case $2 in
+enable) ln -sf "../init.d/$(basename "$i")" "/etc/rc.d/S$START$(basename "$i")" ;;
+disable) rm -f /etc/rc.d/S??"$(basename "$i")" ;;
+start) start_service ;;
+stop) stop ;;
+restart) stop; start_service ;;
+esac
