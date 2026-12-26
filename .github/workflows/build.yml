@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with: { name: dist, path: dist }
-      - run: sudo apt-get update && sudo apt-get install -y clang lld qemu-user-static binfmt-support
+      - run: sudo apt-get update && sudo apt-get install -y clang lld qemu-user-binfmt && grep -H flags /proc/sys/fs/binfmt_misc/qemu-{mipsel,aarch64}
       - run: sudo bash tests/firmware.sh ${{ matrix.model }}
   release:
     needs: test
