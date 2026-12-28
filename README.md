@@ -13,9 +13,11 @@ The files are in Releases. There are two ways to install, with the same result.
 1. System → Advanced Settings: install LuCI if it is not there yet, and open it.
 2. In LuCI: System → Software → Upload Package… → `glinet-asn_…_all.ipk` → Install.
 
-After Refresh, the package appears in Applications → Plug-ins, where you can also uninstall it. To install it again, upload the file again.
+After Refresh, the package appears in the GL.iNet admin panel under Applications → Plug-ins, where you can also uninstall it. To install it again, upload the file again.
 
-### With Plug-ins
+### With Plug-ins in the GL.iNet admin panel
+
+Plug-ins is a page in the router's standard admin panel, so LuCI is not needed. It installs packages only from connected sources and cannot upload an `.ipk`, so the source has to be added once over SSH.
 
 1. Run this once on your computer (the password is the same as for the admin panel):
 
@@ -24,7 +26,7 @@ After Refresh, the package appears in Applications → Plug-ins, where you can a
    ```
 
    The script puts the package source and its key on the router. Without the key, the firmware silently skips the source. Neither Plug-ins nor the Software page in LuCI can add keys: they only edit `.conf` files.
-2. Applications → Plug-ins → Refresh → find `glinet-asn` → Install.
+2. In the GL.iNet admin panel: Applications → Plug-ins → Refresh → find `glinet-asn` → Install.
 
 To remove it, click Uninstall in the same place. The source stays, so the package can be installed again even without internet access.
 
