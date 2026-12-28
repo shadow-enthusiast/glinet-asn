@@ -72,3 +72,7 @@ The address is reachable only from the router itself; it does not open in a brow
 ## Building
 
 Run `python3 build.py` (requires the `cryptography` package); the output goes to `dist/`. On GitHub, the build is started by a `v*` tag or manually in Actions: the package is built and tested inside the official firmware of both models, and a tag also creates a Release.
+
+## License
+
+[MIT](LICENSE)
