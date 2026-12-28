@@ -44,6 +44,14 @@ http://127.0.0.1:8095/asn/62041+32934+example.com
 
 Up to 64 items, separated by `+`: ASNs (`62041` or `AS62041`), domains, IPv4 addresses and networks. Add the item `v6` to include the IPv6 networks of those ASNs as well.
 
+Example with an IPv4 address, an IPv4 network and the IPv6 networks of AS62041:
+
+```
+http://127.0.0.1:8095/asn/62041+203.0.113.7+198.51.100.0/24+v6
+```
+
+Individual IPv6 addresses or networks (for example, `2001:db8::/32`) are not accepted: the plugin returns an error.
+
 All items go into one list and work the same way. If the tunnel is set to use the specified list, both the networks of these ASNs and `example.com` with its subdomains go through the VPN. In Exclude mode it is the other way round: everything on the list bypasses the VPN.
 
 The router handles domains [through its own DNS](https://github.com/kolaqsq/glinet-geo-lists/blob/main/docs/router.md): when a device looks up a domain, the resulting IPs are added to the tunnel's list. As a result:
